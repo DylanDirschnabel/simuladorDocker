@@ -1,8 +1,62 @@
-import { Imagem } from './modelos';
+import { Camada, ConfigImagem, Imagem } from './modelos';
+import { montarDiff } from './vfs';
 
-const DEBIAN = { digest: '541e681c0aa5', tamanhoMB: 74.8, instrucao: 'debian:bookworm-slim' };
+// Docker Hub simulado
+// Cada imagem simulada tem o tamanho da real 
 
-const RAIZ = ['bin', 'boot', 'dev', 'etc', 'home', 'lib', 'media', 'mnt', 'opt', 'proc', 'root', 'run', 'sbin', 'srv', 'sys', 'tmp', 'usr', 'var'];
+// Pastas do Linux
+const RAIZ = [
+  'bin',
+  'boot',
+  'dev',
+  'etc',
+  'home',
+  'lib',
+  'media',
+  'mnt',
+  'opt',
+  'proc',
+  'root',
+  'run',
+  'sbin',
+  'srv',
+  'sys',
+  'tmp',
+  'usr',
+  'var',
+];
+const pastasRaiz = Object.fromEntries(RAIZ.map((p) => [`/${p}/`, '']));
+
+const BINARIO = '# binário simulado\n';
+
+function camada(
+  digest: string,
+  tamanhoMB: number,
+  instrucao: string,
+  arquivos: Record<string, string>,
+): Camada {
+  return { digest, tamanhoMB, instrucao, arquivos: montarDiff(arquivos) };
+}
+
+function config(parcial: Partial<ConfigImagem>): ConfigImagem {
+  return {
+    cmd: '',
+    entrypoint: '',
+    env: {},
+    workdir: '/',
+    usuario: 'root',
+    portas: [],
+    ...parcial,
+  };
+}
+
+// Camada base do Debian. É o mesmo objeto no nginx e no redis: no disco ela fica uma vez só.
+const DEBIAN = camada('541e681c0aa5', 74.8, 'debian:bookworm-slim', {
+  ...pastasRaiz,
+  '/etc/os-release': 'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\n',
+  '/usr/bin/apt-get': BINARIO,
+  '/usr/bin/apt': BINARIO,
+});
 
 export const REGISTRY: Imagem[] = [
   {
@@ -12,25 +66,24 @@ export const REGISTRY: Imagem[] = [
     criadaEm: '2026-09-29T18:42:11Z',
     camadas: [
       DEBIAN,
-      { digest: '5b1732bed8a6', tamanhoMB: 112.3, instrucao: 'RUN apt install nginx' },
-      { digest: '4693be04689b', tamanhoMB: 0.0016, instrucao: 'COPY docker-entrypoint.sh' },
-      { digest: 'cd78b836a8bf', tamanhoMB: 0.0022, instrucao: 'COPY docker-entrypoint.d/' }
+      camada('5b1732bed8a6', 112.3, 'RUN apt install nginx', {
+        '/usr/sbin/nginx': BINARIO,
+        '/etc/nginx/nginx.conf': 'include /etc/nginx/conf.d/*.conf;\n',
+        '/etc/nginx/conf.d/default.conf':
+          'server {\n    listen 80;\n    root /usr/share/nginx/html;\n}\n',
+        '/usr/share/nginx/html/index.html': '<h1>Welcome to nginx!</h1>\n',
+        '/usr/share/nginx/html/50x.html': '<h1>An error occurred.</h1>\n',
+        '/var/log/nginx/': '',
+      }),
+      camada('4693be04689b', 0.0016, 'COPY docker-entrypoint.sh', {
+        '/docker-entrypoint.sh': '#!/bin/sh\nexec "$@"\n',
+      }),
     ],
-    comando: '/docker-entrypoint.sh nginx -g daemon off;',
-    logs: [
-      '/docker-entrypoint.sh: Configuration complete; ready for start up',
-      '[notice] 1#1: nginx/1.27.2',
-      '[notice] 1#1: start worker processes'
-    ],
-    processos: [
-      { usuario: 'root', comando: 'nginx: master process nginx -g daemon off;', memoriaMB: 5.8 },
-      { usuario: 'nginx', comando: 'nginx: worker process', memoriaMB: 2.4 },
-      { usuario: 'nginx', comando: 'nginx: worker process', memoriaMB: 2.4 }
-    ],
-    diretorios: {
-      '/': [...RAIZ, 'docker-entrypoint.d', 'docker-entrypoint.sh'].sort(),
-      '/usr/share/nginx/html': ['50x.html', 'index.html']
-    }
+    config: config({
+      cmd: 'nginx -g "daemon off;"',
+      env: { NGINX_VERSION: '1.27.2' },
+      portas: ['80'],
+    }),
   },
   {
     repositorio: 'redis',
@@ -39,26 +92,36 @@ export const REGISTRY: Imagem[] = [
     criadaEm: '2026-09-25T09:15:47Z',
     camadas: [
       DEBIAN,
-      { digest: '9c04587c5710', tamanhoMB: 1.4, instrucao: 'RUN apt install gosu' },
-      { digest: 'b92a893b7a9b', tamanhoMB: 40.9, instrucao: 'RUN make install (redis)' },
-      { digest: '6f782338d982', tamanhoMB: 0.0011, instrucao: 'COPY docker-entrypoint.sh' }
+      camada('9c04587c5710', 1.4, 'RUN apt install gosu', {
+        '/usr/sbin/gosu': BINARIO,
+      }),
+      camada('b92a893b7a9b', 40.9, 'RUN make install (redis)', {
+        '/usr/local/bin/redis-server': BINARIO,
+        '/usr/local/bin/redis-cli': BINARIO,
+      }),
+      camada('6f782338d982', 0, 'WORKDIR /data', { '/data/': '' }),
     ],
-    comando: 'docker-entrypoint.sh redis-server',
-    logs: ['1:C * Redis version=7.4.1, pid=1, just started', '1:M * Server initialized', '1:M * Ready to accept connections tcp'],
-    processos: [{ usuario: 'redis', comando: 'redis-server *:6379', memoriaMB: 3.6 }],
-    diretorios: {
-      '/': [...RAIZ, 'data'].sort(),
-      '/data': []
-    }
+    config: config({
+      cmd: 'redis-server',
+      workdir: '/data',
+      usuario: 'redis',
+      portas: ['6379'],
+    }),
   },
   {
     repositorio: 'ubuntu',
     tag: 'latest',
     id: 'ba6acccedd29',
     criadaEm: '2026-09-17T06:03:22Z',
-    camadas: [{ digest: 'c61106a5a4ed', tamanhoMB: 78.1, instrucao: 'ubuntu:24.04' }],
-    comando: '/bin/bash',
-    processos: [],
-    diretorios: { '/': RAIZ }
-  }
+    camadas: [
+      camada('c61106a5a4ed', 78.1, 'ubuntu:24.04', {
+        ...pastasRaiz,
+        '/etc/os-release': 'PRETTY_NAME="Ubuntu 24.04 LTS"\n',
+        '/usr/bin/apt-get': BINARIO,
+        '/usr/bin/apt': BINARIO,
+      }),
+    ],
+    // "bash" sem terminal não tem o que ler e termina na hora: o contêiner sai com código 0
+    config: config({ cmd: 'bash' }),
+  },
 ];
