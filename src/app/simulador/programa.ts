@@ -1,13 +1,10 @@
 import type { ContextoShell } from './shell';
 
-/**
- * Programas simulados: o que acontece quando um binário (nginx, apt-get...) é executado.
- * Um programa só roda se o arquivo dele existir no sistema de arquivos (ver shell.ts).
- */
+// Simula os eventos de um programa quando está em execução
 
 export type Programa = (args: string[], ctx: ContextoShell) => number;
 
-/** Pacotes que o apt-get sabe instalar: quanto ocupam e quais binários criam. */
+// Pacotes que o apt-get sabe instalar: quanto ocupam e quais binários criam.
 const PACOTES: Record<string, { mb: number; binarios: string[] }> = {
   curl: { mb: 4.2, binarios: ['/usr/bin/curl'] },
   wget: { mb: 3.1, binarios: ['/usr/bin/wget'] },
@@ -18,14 +15,9 @@ const PACOTES: Record<string, { mb: number; binarios: string[] }> = {
   'iputils-ping': { mb: 0.3, binarios: ['/usr/bin/ping'] },
 };
 
-/** Arquivo onde o apt-get update guarda a lista de pacotes disponíveis. */
+// Arquivo onde o apt-get update guarda a lista de pacotes disponíveis.
 const LISTA_APT = '/var/lib/apt/lists/pacotes';
 
-/**
- * apt-get / apt
- * - update: baixa a lista de pacotes (sem ela, o install falha, como no Debian de verdade)
- * - install -y PACOTE: cria os binários do pacote na camada atual
- */
 function aptGet(args: string[], ctx: ContextoShell): number {
   const [acao, ...pacotes] = args.filter((a) => !a.startsWith('-'));
 
@@ -68,10 +60,6 @@ function aptGet(args: string[], ctx: ContextoShell): number {
   return 100;
 }
 
-/**
- * nginx: lê a configuração, descobre a porta e a pasta do site e fica rodando.
- * Falha se o arquivo de configuração não existir ou não tiver "listen".
- */
 function nginx(args: string[], ctx: ContextoShell): number {
   if (args.includes('-v')) {
     ctx.saida.push('nginx version: nginx/1.27.2');
@@ -127,7 +115,7 @@ function nginx(args: string[], ctx: ContextoShell): number {
   return 0;
 }
 
-/** redis-server: sobe na porta 6379 (ou --port N) e fica rodando. */
+// Sobe o redis na porta 6379
 function redisServer(args: string[], ctx: ContextoShell): number {
   const i = args.indexOf('--port');
   const porta = i >= 0 ? args[i + 1] : '6379';
@@ -141,7 +129,7 @@ function redisServer(args: string[], ctx: ContextoShell): number {
   return 0;
 }
 
-/** curl: a rede externa não é simulada, então só responde à versão. */
+// Rede externa não é simulada; responde a versão
 function curl(args: string[], ctx: ContextoShell): number {
   if (args.includes('--version')) {
     ctx.stdout.push('curl 8.5.0 (x86_64-pc-linux-gnu)');
@@ -154,7 +142,7 @@ function curl(args: string[], ctx: ContextoShell): number {
   return 6;
 }
 
-/** python3: entende --version e python3 -c "print('texto')". */
+// Interpretador de texto
 function python3(args: string[], ctx: ContextoShell): number {
   if (args.includes('--version')) {
     ctx.stdout.push('Python 3.11.2');
@@ -172,7 +160,7 @@ function python3(args: string[], ctx: ContextoShell): number {
   return 0;
 }
 
-/** Nome do binário -> o que ele faz. */
+// Nome do binário e função
 export const PROGRAMAS = new Map<string, Programa>([
   ['apt-get', aptGet],
   ['apt', aptGet],
