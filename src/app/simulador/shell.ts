@@ -483,6 +483,7 @@ const BUILTINS = new Map<string, Builtin>([
   ['sh', rodarSh],
   ['bash', rodarSh],
 ]);
+//#end Region
 
 // -c
 function rodarSh(args: string[], ctx: ContextoShell): number {
