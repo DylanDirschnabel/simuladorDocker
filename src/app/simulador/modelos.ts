@@ -1,37 +1,45 @@
+import { Diff } from './vfs';
+
 export interface Camada {
   digest: string;
   tamanhoMB: number;
-  instrucao: string;
+  instrucao: string; // comando que gerou a imagem
+  arquivos: Diff;
 }
 
-export interface DefProcesso {
+// Configuração gravada na imagem pelo Dockerfile
+export interface ConfigImagem {
+  cmd: string;
+  entrypoint: string;
+  env: Record<string, string>;
+  workdir: string;
   usuario: string;
-  comando: string;
-  memoriaMB: number;
+  portas: string[];
 }
 
+// Metadados da imagem
 export interface Imagem {
   repositorio: string;
   tag: string;
   id: string;
   criadaEm: string;
   camadas: Camada[];
-  comando: string;
-  processos: DefProcesso[];
-  diretorios: Record<string, string[]>;
-  /** Linhas que o processo principal escreve ao subir (docker logs). */
-  logs?: string[];
+  config: ConfigImagem;
 }
 
-export type EstadoContainer = 'created' | 'running' | 'exited';
-
-export interface Processo {
-  pid: number;
-  pidHost: number;
+// Dados de um processo
+export interface DefProcesso {
   usuario: string;
   comando: string;
   memoriaMB: number;
 }
+
+export interface Processo extends DefProcesso {
+  pid: number;
+  pidHost: number;
+}
+
+export type EstadoContainer = 'created' | 'running' | 'exited';
 
 export interface Container {
   id: string;
@@ -43,12 +51,14 @@ export interface Container {
   finalizadoEm?: Date;
   codigoSaida: number;
   ip?: string;
+  comando: string;
+  env: Record<string, string>;
+  camadaRW: Diff;
   processos: Processo[];
   proximoPid: number;
-  /** Mapeamentos "host:contêiner", como no -p. */
   portas: string[];
   logs: string[];
-  /** Preenchidos quando o contêiner foi criado pelo docker compose. */
+  trataSigterm: boolean;
   projeto?: string;
   servico?: string;
 }
