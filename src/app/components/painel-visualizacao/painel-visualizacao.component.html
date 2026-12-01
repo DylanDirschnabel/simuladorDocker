@@ -4,36 +4,139 @@
   </header>
 
   <section class="area">
-    <h3 class="secao">Arquivos</h3>
+    <!-- Arquivos: lidos do sistema de arquivos do host (~) -->
+    <div class="secao-topo">
+      <h3 class="secao">Arquivos (~)</h3>
+      @if (criandoNovo()) {
+        <span class="novo-arquivo">
+          <input
+            [(ngModel)]="novoNome"
+            (keydown.enter)="confirmarNovo()"
+            (keydown.escape)="criandoNovo.set(false)"
+            placeholder="nome do arquivo"
+            spellcheck="false"
+            autocomplete="off"
+          />
+          <button class="botao primario" (click)="confirmarNovo()">
+            Criar
+          </button>
+          <button class="botao" (click)="criandoNovo.set(false)">
+            Cancelar
+          </button>
+        </span>
+      } @else {
+        <button class="botao" (click)="novoArquivo()">
+          <i class="pi pi-plus"></i> Novo arquivo
+        </button>
+      }
+    </div>
+
     <div class="arquivos">
-      @for (arquivo of arquivos; track arquivo.titulo) {
+      @for (arquivo of arquivos(); track arquivo.caminho) {
         <div
           class="arquivo"
           role="button"
           tabindex="0"
-          [title]="'Abrir ' + arquivo.titulo"
-          (click)="aberto.set(arquivo)"
-          (keydown.enter)="aberto.set(arquivo)">
+          [title]="'Editar ' + arquivo.titulo"
+          (click)="abrir(arquivo.caminho)"
+          (keydown.enter)="abrir(arquivo.caminho)"
+        >
           <header>
-            <span class="nome">{{ arquivo.titulo }} <i class="pi pi-external-link"></i></span>
+            <span class="nome"
+              >{{ arquivo.titulo }} <i class="pi pi-pencil"></i
+            ></span>
             <code class="meta">{{ arquivo.comando }}</code>
           </header>
           <ol class="linhas">
             @for (linha of arquivo.linhas; track $index) {
               <li class="linha" [class]="'tipo-' + linha.tipo">
                 <code>{{ linha.texto }}</code>
-                <span class="tipo">{{ linha.tipo }}</span>
+                @if (linha.tipo) {
+                  <span class="tipo">{{ linha.tipo }}</span>
+                }
               </li>
             }
           </ol>
         </div>
+      } @empty {
+        <p class="vazio">
+          Nenhum arquivo. Crie um com <code>nano Dockerfile</code> ou no botão
+          acima.
+        </p>
       }
     </div>
 
+    <!-- Contêineres: camada gravável e processos de cada um -->
+    <h3 class="secao secao-imagens">Contêineres</h3>
+    @if (!containers().length) {
+      <p class="vazio">
+        Nenhum contêiner. Tente <code>docker run -d -p 8080:80 nginx</code> no
+        terminal.
+      </p>
+    }
+    <div class="containers">
+      @for (c of containers(); track c.id) {
+        <div class="container">
+          <header>
+            <span class="nome">
+              {{ c.nome }}
+              <span class="estado" [class]="'estado-' + c.estado">
+                {{
+                  c.estado === "running"
+                    ? "rodando"
+                    : c.estado === "exited"
+                      ? "saiu (" + c.codigoSaida + ")"
+                      : "criado"
+                }}
+              </span>
+            </span>
+            <code class="meta"
+              >{{ c.imagem.repositorio }} · {{ c.comando }}</code
+            >
+          </header>
+
+          <div class="rw">
+            <span class="modo">rw</span>
+            <span>camada gravável</span>
+            <span class="tamanho">{{ tamanhoRW(c) }}</span>
+          </div>
+          @for (item of itensRW(c); track item) {
+            <code class="item-rw">{{ item }}</code>
+          }
+
+          @if (c.processos.length) {
+            <table class="processos">
+              <thead>
+                <tr>
+                  <th>PID</th>
+                  <th>PID host</th>
+                  <th>USER</th>
+                  <th>COMMAND</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of c.processos; track p.pid) {
+                  <tr>
+                    <td>{{ p.pid }}</td>
+                    <td>{{ p.pidHost }}</td>
+                    <td>{{ p.usuario }}</td>
+                    <td>{{ p.comando }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Imagens: pilha de camadas (só leitura) -->
     <h3 class="secao secao-imagens">Imagens</h3>
 
     @if (!imagens().length) {
-      <p class="vazio">Nenhuma imagem local. Tente <code>docker pull nginx</code> no terminal.</p>
+      <p class="vazio">
+        Nenhuma imagem local. Tente <code>docker pull nginx</code> no terminal.
+      </p>
     }
 
     <div class="imagens">
@@ -41,19 +144,32 @@
         <div class="imagem">
           <header>
             <span class="nome">{{ imagem.repositorio }}:{{ imagem.tag }}</span>
-            <span class="meta">{{ imagem.id }} · {{ tamanhoImagem(imagem) }}</span>
+            <span class="meta"
+              >{{ imagem.id }} · {{ tamanhoImagem(imagem) }}</span
+            >
           </header>
           <ol class="camadas">
-            @for (camada of camadasDeCima(imagem); track camada.digest; let i = $index, total = $count) {
+            @for (
+              camada of camadasDeCima(imagem);
+              track camada.digest;
+              let i = $index, total = $count
+            ) {
               <li
                 class="camada"
                 [class.compartilhada]="usos(camada) > 1"
                 [title]="camada.digest"
-                [style.animation-delay.ms]="(total - 1 - i) * 200">
+                [style.animation-delay.ms]="(total - 1 - i) * 200"
+              >
                 <span class="modo">ro</span>
                 <span class="instrucao">{{ camada.instrucao }}</span>
                 @if (usos(camada) > 1) {
-                  <span class="selo" [title]="'camada compartilhada por ' + usos(camada) + ' imagens'">×{{ usos(camada) }}</span>
+                  <span
+                    class="selo"
+                    [title]="
+                      'camada compartilhada por ' + usos(camada) + ' imagens'
+                    "
+                    >×{{ usos(camada) }}</span
+                  >
                 }
                 <span class="tamanho">{{ tamanho(camada.tamanhoMB) }}</span>
               </li>
@@ -65,14 +181,31 @@
   </section>
 </div>
 
+<!-- Editor de arquivos (abre pelo cartão ou pelo comando nano) -->
 <p-dialog
-  [visible]="!!aberto()"
-  (visibleChange)="!$event && aberto.set(null)"
-  [header]="aberto()?.titulo ?? ''"
+  [visible]="!!editando()"
+  (visibleChange)="!$event && fechar()"
+  [header]="editando() ?? ''"
   [modal]="true"
-  [dismissableMask]="true"
   [draggable]="false"
-  [style]="{ width: '560px', maxWidth: '92vw' }">
-  <pre class="conteudo-arquivo">{{ aberto()?.conteudo }}</pre>
-  <p class="dica-arquivo">No terminal: <code>{{ aberto()?.comando }}</code></p>
+  [style]="{ width: '640px', maxWidth: '92vw' }"
+>
+  <textarea
+    class="editor"
+    [(ngModel)]="texto"
+    rows="16"
+    spellcheck="false"
+  ></textarea>
+  <div class="acoes-editor">
+    @if (existe(editando())) {
+      <button class="botao perigo" (click)="excluir()">
+        <i class="pi pi-trash"></i> Excluir
+      </button>
+    }
+    <span class="espaco"></span>
+    <button class="botao" (click)="fechar()">Cancelar</button>
+    <button class="botao primario" (click)="salvar()">
+      <i class="pi pi-save"></i> Salvar
+    </button>
+  </div>
 </p-dialog>
