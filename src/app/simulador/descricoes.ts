@@ -32,6 +32,7 @@ const DESCRICOES: DescricaoComando[] = [
   { prefixo: 'docker ps', descricao: 'Lista os contêineres rodando. Com -a, inclui os parados.', consulta: true },
   { prefixo: 'docker start', descricao: 'Inicia de novo um contêiner que já existe e está parado.' },
   { prefixo: 'docker stop', descricao: 'Para um contêiner que está rodando. Ele continua existindo e pode ser iniciado de novo.' },
+  { prefixo: 'docker kill', descricao: 'Encerra o contêiner na hora com SIGKILL, sem dar tempo de ele se desligar sozinho. Sai com código 137.' },
   { prefixo: 'docker restart', descricao: 'Para e inicia o contêiner de novo, por exemplo depois de mudar alguma configuração.' },
   {
     prefixo: 'docker logs',

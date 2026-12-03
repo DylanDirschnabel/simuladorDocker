@@ -1,59 +1,55 @@
-# SimuladorDocker
+# Simulador Docker
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 19.2.11.
+Simulador de Docker que roda no navegador, feito para estudar como o Docker funciona por dentro.
 
-## Development server
+Os comandos são digitados num terminal, como no Docker de verdade. Ao lado, o painel mostra o que cada um faz: as imagens e suas camadas, os contêineres com seus processos e a camada gravável, e os passos que o kernel executa (namespaces, cgroups, rede, sinais).
 
-To start a local development server, run:
+Nada roda de verdade: o Docker, o sistema de arquivos e os processos são simulados em TypeScript.
 
-```bash
-ng serve
-```
+## Como rodar
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+### Com Docker (recomendado)
 
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Só é preciso ter o Docker instalado. Não precisa de Node nem de `npm install`. Na pasta do projeto:
 
 ```bash
-ng generate component component-name
+docker build -t simulador-docker .
+docker run -d -p 8080:80 --name simulador simulador-docker
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Depois abra http://localhost:8080 no navegador.
+
+Se a porta 8080 já estiver em uso, troque o primeiro número (por exemplo, `-p 8090:80`) e abra http://localhost:8090.
+
+Para parar e apagar o contêiner:
 
 ```bash
-ng generate --help
+docker rm -f simulador
 ```
 
-## Building
+### Sem Docker
 
-To build the project run:
+Requer Node.js 20 ou mais novo:
 
 ```bash
-ng build
+npm install
+npm start
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+Depois abra http://localhost:4200.
 
-## Running unit tests
+## Primeiros passos
 
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
+No terminal do simulador, digite `help` para ver todos os comandos. Uma sequência para começar:
 
 ```bash
-ng test
+docker pull nginx
+docker run -d -p 8080:80 --name web nginx
+docker ps
+docker exec web ps
+docker kill web
+docker ps -a
+docker rm web
 ```
 
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+A pasta inicial já tem um `Dockerfile` e um `docker-compose.yml` de exemplo para testar `docker build -t app .` e `docker compose up -d`.

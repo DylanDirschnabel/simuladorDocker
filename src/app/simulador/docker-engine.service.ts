@@ -566,6 +566,15 @@ export class DockerEngineService {
   removerImagem(ref: string, forcar: boolean): LinhaSaida[] {
     const imagem = this.buscarImagem(ref);
     if (!imagem) throw new ErroDocker(`No such image: ${ref}`);
+    // Nem com -f o Docker apaga a imagem de um contêiner que está rodando
+    const rodando = this._containers.find(
+      (c) => c.imagem === imagem && c.estado === 'running',
+    );
+    if (rodando) {
+      throw new ErroDocker(
+        `conflict: unable to delete ${imagem.id} (cannot be forced) - image is being used by running container ${idCurto(rodando.id)}. Pare o contêiner (docker stop/kill) ou apague-o (docker rm -f) antes.`,
+      );
+    }
     const usando = this._containers.find((c) => c.imagem === imagem);
     if (usando && !forcar) {
       throw new ErroDocker(
@@ -779,6 +788,38 @@ export class DockerEngineService {
     this.finalizar(c, c.trataSigterm ? 0 : 137);
     this.registrarEvento('container', 'stop', c.nome);
     if (comandoCli) this._ultimaOperacao.set({ comando: comandoCli, passos });
+    this.notificar();
+  }
+
+  /** docker kill: manda SIGKILL direto, sem esperar. O contêiner sai com código 137. */
+  matar(c: Container, comandoCli?: string): void {
+    if (c.estado !== 'running')
+      throw new ErroDocker(
+        `cannot kill container: ${c.nome}: container ${idCurto(c.id)} is not running`,
+      );
+    const pid1 = c.processos.find((p) => p.pid === 1);
+    this.finalizar(c, 137);
+    this.registrarEvento('container', 'kill', c.nome);
+    if (comandoCli)
+      this._ultimaOperacao.set({
+        comando: comandoCli,
+        passos: [
+          {
+            categoria: 'sinal',
+            resumo: 'Envia SIGKILL',
+            chamada: `kill(${pid1?.pidHost ?? '?'}, SIGKILL)`,
+            explicacao:
+              'Diferente do docker stop, não há SIGTERM nem espera: o kernel encerra o processo na hora e o contêiner sai com código 137 (128 + 9).',
+          },
+          {
+            categoria: 'limpeza',
+            resumo: 'Desfaz processos e rede',
+            chamada: 'rmdir cgroup + remove veth',
+            explicacao:
+              'Os processos e a interface de rede somem; a camada gravável continua até o docker rm.',
+          },
+        ],
+      });
     this.notificar();
   }
 

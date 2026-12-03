@@ -210,6 +210,12 @@ export class DockerCliService {
           'docker stop CONTAINER',
           (c) => this.engine.parar(c, this.linhaAtual),
         );
+      case 'kill':
+        return this.paraCada(
+          lerFlags(args, []).posicionais,
+          'docker kill CONTAINER',
+          (c) => this.engine.matar(c, this.linhaAtual),
+        );
       case 'restart':
         return this.paraCada(
           lerFlags(args, []).posicionais,
@@ -490,6 +496,7 @@ export class DockerCliService {
       ],
       ['docker ps [-a]', 'lista os contêineres'],
       ['docker start | stop | restart CONTAINER', 'inicia, para ou reinicia'],
+      ['docker kill CONTAINER', 'encerra o contêiner na hora (SIGKILL)'],
       ['docker logs CONTAINER', 'mostra a saída do contêiner'],
       ['docker exec CONTAINER COMANDO', 'roda um comando dentro do contêiner'],
       ['docker rm [-f] CONTAINER', 'remove o contêiner'],
